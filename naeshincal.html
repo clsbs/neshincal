@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>내신 계산기 (온도계 버전)</title>
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; padding: 20px; background-color: #f4f4f9; }
+        .container { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        /* 설정 섹션 */
+        .settings { display: flex; gap: 10px; margin-bottom: 20px; justify-content: center; }
+        .input-group { display: flex; flex-direction: column; align-items: center; }
+        .input-group input { width: 50px; text-align: center; padding: 5px; }
+
+        /* 메인 컨트롤러 영역 */
+        .controllers { display: flex; justify-content: space-around; height: 350px; margin: 30px 0; }
+        
+        /* 온도계 슬라이더 스타일 */
+        .thermometer-wrapper { display: flex; align-items: center; gap: 10px; }
+        .scale-label { width: 40px; text-align: center; font-weight: bold; font-size: 0.9em; }
+        .left-scale { color: #555; } /* 원점수 */
+        .right-scale { color: #007bff; } /* 환산점수 */
+
+        /* 세로 슬라이더 커스텀 */
+        input[type=range][orient=vertical] {
+            writing-mode: bt-lr; /* IE/Edge */
+            -webkit-appearance: slider-vertical; /* Webkit */
+            width: 8px;
+            height: 250px;
+            padding: 0 5px;
+        }
+
+        /* 수행평가 및 결과 */
+        .performance-section { text-align: center; margin-bottom: 20px; }
+        .result-section { background: #e9ecef; padding: 15px; border-radius: 10px; text-align: center; }
+        .goal-text { color: #d9534f; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 style="text-align: center;">📊 내신 점수 계산기</h2>
+
+    <div class="settings">
+        <div class="input-group">
+            <label>중간(%)</label>
+            <input type="number" id="ratioMid" value="30" onchange="updateCalc()">
+        </div>
+        <div class="input-group">
+            <label>기말(%)</label>
+            <input type="number" id="ratioFinal" value="30" onchange="updateCalc()">
+        </div>
+        <div class="input-group">
+            <label>수행(점)</label>
+            <input type="number" id="ratioPerf" value="40" onchange="updateCalc()">
+        </div>
+    </div>
+
+    <hr>
+
+    <div class="controllers">
+        <div class="input-group">
+            <h3>중간고사</h3>
+            <div class="thermometer-wrapper">
+                <div class="scale-label left-scale"><span id="rawMidDisplay">100</span>점</div>
+                <input type="range" orient="vertical" id="sliderMid" min="0" max="100" value="100" oninput="updateCalc()">
+                <div class="scale-label right-scale"><span id="convMidDisplay">30</span>점</div>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <h3>기말고사</h3>
+            <div class="thermometer-wrapper">
+                <div class="scale-label left-scale"><span id="rawFinalDisplay">100</span>점</div>
+                <input type="range" orient="vertical" id="sliderFinal" min="0" max="100" value="100" oninput="updateCalc()">
+                <div class="scale-label right-scale"><span id="convFinalDisplay">30</span>점</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="performance-section">
+        <label>수행평가 점수: </label>
+        <input type="number" id="inputPerf" value="40" style="width: 60px; padding: 5px;" oninput="updateCalc()">
+        <span>점 (만점: <span id="perfMaxDisplay">40</span>)</span>
+    </div>
+
+    <div class="result-section">
+        <h3>총점: <span id="totalScore">100</span> 점</h3>
+        <div id="goalMessage" class="goal-text"></div>
+    </div>
+</div>
+
+<script>
+    function updateCalc() {
+        // 1. 값 가져오기
+        const ratioMid = parseFloat(document.getElementById('ratioMid').value);
+        const ratioFinal = parseFloat(document.getElementById('ratioFinal').value);
+        
+        const rawMid = parseFloat(document.getElementById('sliderMid').value);
+        const rawFinal = parseFloat(document.getElementById('sliderFinal').value);
+        const rawPerf = parseFloat(document.getElementById('inputPerf').value) || 0;
+
+        // 2. 환산 점수 계산
+        const convMid = rawMid * (ratioMid / 100);
+        const convFinal = rawFinal * (ratioFinal / 100);
+
+        // 3. UI 업데이트 (텍스트)
+        document.getElementById('rawMidDisplay').innerText = rawMid;
+        document.getElementById('convMidDisplay').innerText = convMid.toFixed(1);
+        
+        document.getElementById('rawFinalDisplay').innerText = rawFinal;
+        document.getElementById('convFinalDisplay').innerText = convFinal.toFixed(1);
+        
+        document.getElementById('perfMaxDisplay').innerText = document.getElementById('ratioPerf').value;
+
+        // 4. 총점 계산
+        const total = convMid + convFinal + rawPerf;
+        document.getElementById('totalScore').innerText = total.toFixed(1);
+
+        // 5. 목표 점수(90점) 시뮬레이션
+        // 시나리오: 중간고사 점수는 고정이라고 가정하고, 기말고사를 얼마나 잘 봐야 하는지 계산
+        const currentPointsWithoutFinal = convMid + rawPerf;
+        const requiredTotal = 90;
+        const neededFromFinal = requiredTotal - currentPointsWithoutFinal;
+        
+        let message = "";
+        
+        if (total >= 90) {
+            message = "🎉 이미 A등급(90점)을 달성했습니다!";
+        } else {
+            // 기말고사로 채워야 할 환산 점수를 원점수로 역산
+            // neededFromFinal = rawFinalNeed * (ratioFinal / 100)
+            // rawFinalNeed = neededFromFinal * (100 / ratioFinal)
+            
+            const rawFinalNeed = neededFromFinal * (100 / ratioFinal);
+            
+            if (rawFinalNeed > 100) {
+                message = `⚠️ 기말고사를 100점 맞아도 90점이 불가능합니다. (부족: ${(rawFinalNeed-100).toFixed(1)}점)`;
+            } else if (rawFinalNeed < 0) {
+                 message = "이미 90점을 넘길 점수입니다.";
+            } else {
+                message = `💡 총점 90점을 받으려면 기말고사에서 최소 ${Math.ceil(rawFinalNeed)}점을 받아야 합니다.`;
+            }
+        }
+        document.getElementById('goalMessage').innerText = message;
+    }
+
+    // 초기 실행
+    updateCalc();
+</script>
+
+</body>
+</html>
